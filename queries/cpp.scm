@@ -1,3 +1,26 @@
+; Common C++ tokens
+
+(comment) @comment
+
+[
+  (string_literal)
+  (raw_string_literal)
+  (char_literal)
+] @string
+
+(number_literal) @number
+(null) @constant.builtin
+(true) @constant.builtin
+(false) @constant.builtin
+
+(identifier) @variable
+(field_identifier) @property
+(type_identifier) @type
+(primitive_type) @type.builtin
+(namespace_identifier) @module
+
+(preproc_include path: (_) @string)
+
 ; Functions
 
 (call_expression
@@ -30,13 +53,42 @@
 ; Constants
 
 (this) @variable.builtin
-(null "nullptr" @constant)
-
 ; Keywords
 
 [
- "catch"
+ "alignas"
+ "alignof"
+ "and"
+ "asm"
+ "break"
+ "case"
  "class"
+ "compl"
+ "const"
+ "continue"
+ "default"
+ "do"
+ "else"
+ "enum"
+ "explicit"
+ "extern"
+ "for"
+ "goto"
+ "if"
+ "inline"
+ "noexcept"
+ "not"
+ "or"
+ "return"
+ "sizeof"
+ "static"
+ "struct"
+ "switch"
+ "thread_local"
+ "typedef"
+ "volatile"
+ "while"
+ "catch"
  "co_await"
  "co_return"
  "co_yield"
@@ -44,12 +96,9 @@
  "constinit"
  "consteval"
  "delete"
- "explicit"
  "final"
  "friend"
  "mutable"
- "namespace"
- "noexcept"
  "new"
  "override"
  "private"
@@ -64,7 +113,3 @@
  "requires"
  "virtual"
 ] @keyword
-
-; Strings
-
-(raw_string_literal) @string

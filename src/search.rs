@@ -67,7 +67,22 @@ impl ProjectSearch {
         {
             let path = entry.path();
             let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            if !matches!(ext, "rs" | "c" | "cpp" | "h" | "hpp" | "dart" | "kt" | "js" | "ts" | "py" | "go" | "cmake" | "txt" | "md") {
+            if !matches!(
+                ext,
+                "rs" | "c"
+                    | "cpp"
+                    | "h"
+                    | "hpp"
+                    | "dart"
+                    | "kt"
+                    | "js"
+                    | "ts"
+                    | "py"
+                    | "go"
+                    | "cmake"
+                    | "txt"
+                    | "md"
+            ) {
                 continue;
             }
             if let Ok(content) = fs::read_to_string(path) {

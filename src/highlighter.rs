@@ -15,7 +15,9 @@ const CAPTURES: &[&str] = &[
     "constant.macro",
     "constructor",
     "conditional",
+    "delimiter",
     "embedded",
+    "error",
     "escape",
     "exception",
     "function",
@@ -287,6 +289,8 @@ fn capture_color(index: usize, theme: &Theme) -> Color32 {
         "parameter" | "variable" | "variable.builtin" | "variable.parameter" => theme.variable,
         "operator" => theme.operator,
         "punctuation.bracket" | "punctuation.delimiter" | "punctuation.special" => theme.text,
+        "delimiter" => theme.text,
+        "error" => theme.constant,
         "label" | "module" | "embedded" | "tag.error" | "exception" => theme.type_name,
         _ => theme.text,
     }

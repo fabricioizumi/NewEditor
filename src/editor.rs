@@ -73,7 +73,8 @@ impl EditorBuffer {
         ui: &mut Ui,
         theme: &Theme,
         _highlighter: &HighlighterRegistry,
-    ) -> egui::Response {
+        cursor_override: Option<usize>,
+    ) -> egui::text_edit::TextEditOutput {
         let mut text = self.content();
         let hash = text_hash(&text, self.language.as_deref(), theme);
 
@@ -111,67 +112,78 @@ impl EditorBuffer {
 
         let ranges = &self.cached_ranges;
         let text_color = theme.text;
-        let response = ui.add(
-            egui::TextEdit::multiline(&mut text)
-                .font(egui::TextStyle::Monospace)
-                .desired_width(f32::INFINITY)
-                .code_editor()
-                .lock_focus(true)
-                .layouter(&mut |ui, string, wrap_width| {
-                    let mut job = LayoutJob::default();
-                    job.wrap.max_width = wrap_width;
-                    let font = FontId::monospace(14.0);
-                    let mut cursor = 0;
-                    for &(start, end, color) in ranges {
-                        let start = start.min(string.len());
-                        let end = end.min(string.len());
-                        if start > cursor && string.is_char_boundary(start) {
-                            job.append(
-                                &string[cursor..start],
-                                0.0,
-                                TextFormat {
-                                    font_id: font.clone(),
-                                    color: text_color,
-                                    ..Default::default()
-                                },
-                            );
-                            cursor = start;
-                        }
-                        if end > cursor
-                            && string.is_char_boundary(cursor)
-                            && string.is_char_boundary(end)
-                        {
-                            job.append(
-                                &string[cursor..end],
-                                0.0,
-                                TextFormat {
-                                    font_id: font.clone(),
-                                    color,
-                                    ..Default::default()
-                                },
-                            );
-                            cursor = end;
-                        }
-                    }
-                    if cursor < string.len() {
+        let row_height = ui.text_style_height(&egui::TextStyle::Monospace).max(1.0);
+        let desired_rows = (ui.available_height() / row_height).floor().max(1.0) as usize;
+        let mut output = egui::TextEdit::multiline(&mut text)
+            .font(egui::TextStyle::Monospace)
+            .desired_width(f32::INFINITY)
+            .desired_rows(desired_rows)
+            .code_editor()
+            .lock_focus(true)
+            .layouter(&mut |ui, string, wrap_width| {
+                let mut job = LayoutJob::default();
+                job.wrap.max_width = wrap_width;
+                let font = FontId::monospace(14.0);
+                let mut cursor = 0;
+                for &(start, end, color) in ranges {
+                    let start = start.min(string.len());
+                    let end = end.min(string.len());
+                    if start > cursor && string.is_char_boundary(start) {
                         job.append(
-                            &string[cursor..],
+                            &string[cursor..start],
                             0.0,
                             TextFormat {
-                                font_id: font,
+                                font_id: font.clone(),
                                 color: text_color,
                                 ..Default::default()
                             },
                         );
+                        cursor = start;
                     }
-                    ui.fonts(|fonts| fonts.layout_job(job))
-                }),
-        );
-        if response.changed() {
+                    if end > cursor
+                        && string.is_char_boundary(cursor)
+                        && string.is_char_boundary(end)
+                    {
+                        job.append(
+                            &string[cursor..end],
+                            0.0,
+                            TextFormat {
+                                font_id: font.clone(),
+                                color,
+                                ..Default::default()
+                            },
+                        );
+                        cursor = end;
+                    }
+                }
+                if cursor < string.len() {
+                    job.append(
+                        &string[cursor..],
+                        0.0,
+                        TextFormat {
+                            font_id: font,
+                            color: text_color,
+                            ..Default::default()
+                        },
+                    );
+                }
+                ui.fonts(|fonts| fonts.layout_job(job))
+            })
+            .show(ui);
+        if let Some(cursor_char) = cursor_override {
+            output
+                .state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::one(
+                    egui::text::CCursor::new(cursor_char),
+                )));
+            output.state.clone().store(ui.ctx(), output.response.id);
+        }
+        if output.response.changed() {
             self.rope = Rope::from_str(&text);
             self.dirty = true;
         }
-        response
+        output
     }
 }
 
@@ -197,14 +209,18 @@ fn text_hash(text: &str, language: Option<&str>, theme: &Theme) -> u64 {
 
 fn language_key(path: &std::path::Path) -> Option<String> {
     let name = path.file_name()?.to_str()?;
-    let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("");
+    let ext = path
+        .extension()
+        .and_then(|v| v.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     Some(
-        if name == "CMakeLists.txt" || ext == "cmake" {
+        if name.eq_ignore_ascii_case("CMakeLists.txt") || ext == "cmake" {
             "cmake"
         } else if name.eq_ignore_ascii_case("Makefile") || ext == "mk" {
             "make"
         } else {
-            match ext {
+            match ext.as_str() {
                 "rs" => "rust",
                 "c" | "h" => "c",
                 "cpp" | "hpp" | "cc" | "cxx" | "hh" => "cpp",
@@ -217,7 +233,6 @@ fn language_key(path: &std::path::Path) -> Option<String> {
                 "sh" | "bash" => "bash",
                 "go" => "go",
                 "dart" => "dart",
-                "kt" | "kts" => "kotlin",
                 _ => return None,
             }
         }
